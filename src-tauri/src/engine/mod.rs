@@ -6,6 +6,7 @@ pub mod company;
 pub mod deep;
 pub mod icons;
 pub mod installers;
+pub mod junk;
 pub mod links;
 pub mod needs;
 pub mod pkgs;

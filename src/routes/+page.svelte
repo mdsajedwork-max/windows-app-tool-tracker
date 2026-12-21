@@ -13,6 +13,7 @@
 	import SettingsDialog from '../lib/components/SettingsDialog.svelte';
 	import HistoryDialog from '../lib/components/HistoryDialog.svelte';
 	import InstallerList from '../lib/components/InstallerList.svelte';
+	import JunkList from '../lib/components/JunkList.svelte';
 	import { inventory } from '../lib/inventory.svelte';
 	import { installers } from '../lib/installers.svelte';
 	import { policy } from '../lib/policy.svelte';
@@ -66,6 +67,8 @@
 		<main class="relative mb-2 mr-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-tile bg-pane shadow-sm">
 			{#if vs.view === 'installers'}
 				<InstallerList />
+			{:else if vs.view === 'cleaner'}
+				<JunkList />
 			{:else}
 				<Toolbar onUninstall={() => uninstall()} onTag={tag} />
 				<div class="flex min-h-0 flex-1">

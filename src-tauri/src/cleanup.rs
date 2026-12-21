@@ -417,6 +417,11 @@ fn still_installed(engine: &Engine, a: &App) -> bool {
     present
 }
 
+/// A folder name (normalised) that belongs to an app name (normalised): equal, or a prefix of 4+ chars.
+pub fn name_matches(folder: &str, name: &str) -> bool {
+    folder.len() >= 3 && (folder == name || (folder.len() >= 4 && name.starts_with(folder)))
+}
+
 /// Folders an uninstalled app may have left behind. Listed for the user; never deleted automatically.
 pub fn leftovers(engine: &Engine, a: &App, profile: &str) -> Vec<(String, u64)> {
     let name = norm(&a.name);
@@ -481,7 +486,7 @@ pub fn leftovers(engine: &Engine, a: &App, profile: &str) -> Vec<(String, u64)> 
                 .unwrap_or_default()
                 .as_str(),
         );
-        let by_name = f.len() >= 3 && (f == name || (f.len() >= 4 && name.starts_with(&f)));
+        let by_name = name_matches(&f, &name);
         let by_publisher = !publisher.is_empty() && !publisher_shared && f == publisher;
         if by_name || by_publisher {
             push(p, s);

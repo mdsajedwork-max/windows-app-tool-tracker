@@ -3,11 +3,12 @@
 	import {
 		PackageIcon, Clock01Icon, HardDriveIcon, Rocket01Icon, SourceCodeIcon, Bookmark01Icon, StarIcon, Delete02Icon,
 		ComputerIcon, AppStoreIcon, Layers01Icon, CommandLineIcon, ComputerTerminal01Icon, Folder01Icon, CloudIcon,
-		PlusSignIcon, Cancel01Icon, Settings02Icon, FilterIcon, Download04Icon, Building03Icon
+		PlusSignIcon, Cancel01Icon, Settings02Icon, FilterIcon, Download04Icon, Building03Icon, BrushCleaningIcon
 	} from '@hugeicons/core-free-icons';
 	import { vs, hiddenInBasic } from '../view.svelte';
 	import { installers } from '../installers.svelte';
 	import { policy } from '../policy.svelte';
+	import { junk } from '../junk.svelte';
 	import { inventory } from '../inventory.svelte';
 	import Dialog from './Dialog.svelte';
 
@@ -67,6 +68,11 @@
 		<HugeiconsIcon icon={Download04Icon} size={18} />
 		<span class="flex-1 truncate">Installers</span>
 		<span class="num text-caption text-ink-muted">{installers.loaded ? installers.shown.length : ''}</span>
+	</button>
+	<button class="item" class:active={vs.view === 'cleaner'} onclick={() => vs.go('cleaner', null)}>
+		<HugeiconsIcon icon={BrushCleaningIcon} size={18} />
+		<span class="flex-1 truncate">Cleaner</span>
+		<span class="num text-caption text-ink-muted">{junk.scanned ? junk.shown.length : ''}</span>
 	</button>
 	{#each tags as [v, label, icon]}
 		{#if (vs.counts.views[v] ?? 0) > 0 || vs.view === v}

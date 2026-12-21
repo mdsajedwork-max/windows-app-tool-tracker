@@ -105,7 +105,24 @@ export interface Installer {
 
 export type Advice = 'keep' | 'delete' | 'review' | 'system' | 'company';
 
-export type View = 'all' | 'unused' | 'large' | 'recent' | 'dev' | 'keep' | 'review' | 'remove' | 'installers';
+export type View = 'all' | 'unused' | 'large' | 'recent' | 'dev' | 'keep' | 'review' | 'remove' | 'installers' | 'cleaner';
+
+export interface Junk {
+	path: string;
+	name: string;
+	group: 'leftover' | 'temp' | 'crash' | 'cache';
+	size: number;
+	files: number;
+	modified: number;
+	safety: 'safe' | 'review' | 'company';
+	reason: string;
+	machine: boolean;
+}
+export interface Cleaned {
+	path: string;
+	ok: boolean;
+	msg: string;
+}
 export type SourceGroup = 'desktop' | 'store' | 'pkgmgr' | 'dev' | 'vscode' | 'wsl' | 'portable';
 export type SortKey = 'name' | 'publisher' | 'version' | 'size' | 'last_used' | 'installed' | 'source';
 export type ViewMode = 'details' | 'compact' | 'grid';

@@ -202,6 +202,27 @@ async fn recycle_installers(s: State<'_, AppState>, paths: Vec<String>) -> Resul
     .map_err(|_| ())
 }
 
+/// Left-behind folders, old temp files, crash dumps and download caches, rated for safety.
+#[tauri::command]
+async fn junk_scan(s: State<'_, AppState>) -> Result<Vec<engine::junk::Junk>, ()> {
+    let (e, profile) = (s.engine.clone(), s.elev.profile.clone());
+    tauri::async_runtime::spawn_blocking(move || engine::junk::scan(&e, &profile))
+        .await
+        .map_err(|_| ())
+}
+
+/// Moves items of the last junk scan to the Recycle Bin.
+#[tauri::command]
+async fn junk_clean(
+    s: State<'_, AppState>,
+    paths: Vec<String>,
+) -> Result<Vec<engine::junk::Cleaned>, ()> {
+    let (e, el) = (s.engine.clone(), s.elev.clone());
+    tauri::async_runtime::spawn_blocking(move || engine::junk::clean(&e, &el, paths))
+        .await
+        .map_err(|_| ())
+}
+
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 
 fn autostart_registered() -> bool {
@@ -360,7 +381,9 @@ fn main() {
             installers,
             recycle_installers,
             get_policy,
-            set_pro
+            set_pro,
+            junk_scan,
+            junk_clean
         ])
         .build(tauri::generate_context!())
         .expect("error while building app")
