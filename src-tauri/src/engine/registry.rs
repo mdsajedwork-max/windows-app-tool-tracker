@@ -190,6 +190,7 @@ fn read_entry(
             || (lower.contains("(kb") && lower.contains(')')),
         protected: false,
         destructive: false,
+        managed: false,
     };
     if let Some(bundle) = parents.get(&key.to_uppercase()) {
         if bundle != &key {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { LockIcon, SquareUnlock01Icon, Delete02Icon, Folder01Icon, PackageIcon, Alert02Icon } from '@hugeicons/core-free-icons';
+	import { LockIcon, SquareUnlock01Icon, Delete02Icon, Folder01Icon, PackageIcon, Alert02Icon, Building03Icon } from '@hugeicons/core-free-icons';
+	import { policy } from '../policy.svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import AppIcon from './AppIcon.svelte';
 	import { inventory } from '../inventory.svelte';
@@ -16,7 +17,7 @@
 	});
 	const removed = $derived(!!app && !inventory.map.has(app.id));
 	const left = $derived(app ? inventory.leftovers[app.id] : undefined);
-	const blocked = $derived(!!app && app.flags.protected && !app.unlocked);
+	const blocked = $derived(!!app && policy.block(app) !== null);
 	const machineWide = $derived(app?.source.kind === 'Registry' && app.source.hive !== 'HKCU');
 	let confirmUnlock = $state(false);
 	let leftoverMsg = $state<Record<string, string>>({});
@@ -195,14 +196,23 @@
 				</div>
 			</section>
 
-			{#if app.flags.protected}
+			{#if app.flags.managed}
+				<section class="sec">
+					<p class="flex items-center gap-2 font-semibold text-protected">
+						<HugeiconsIcon icon={Building03Icon} size={16} /> Company-managed
+					</p>
+					<p class="text-caption text-ink-muted">Required by {policy.org ?? 'your organization'}. It can't be removed or unlocked in Basic or Pro mode; ask your IT team if you think it shouldn't be here.</p>
+				</section>
+			{:else if app.flags.protected}
 				<section class="sec">
 					<p class="flex items-center gap-2 font-semibold text-protected">
 						<HugeiconsIcon icon={app.unlocked ? SquareUnlock01Icon : LockIcon} size={16} />
-						{app.unlocked ? 'Unlocked for removal' : 'Protected'}
+						{app.unlocked && policy.pro ? 'Unlocked for removal' : 'Protected'}
 					</p>
 					<p class="text-caption text-ink-muted">Runtime, driver or system component. Other software may stop working without it.</p>
-					{#if !app.unlocked}
+					{#if !policy.pro}
+						<p class="text-caption text-ink-muted">Switch to Pro mode to unlock it.</p>
+					{:else if !app.unlocked}
 						{#if confirmUnlock}
 							<div class="flex gap-2">
 								<button class="btn-secondary flex-1" onclick={() => (confirmUnlock = false)}>Cancel</button>
@@ -246,7 +256,7 @@
 				<button class="btn-primary" disabled={blocked || app.uninstall === 'None'} onclick={() => onUninstall([app.id])}>
 					<HugeiconsIcon icon={Delete02Icon} size={18} /> Uninstall
 				</button>
-				{#if blocked}<p class="text-center text-caption text-ink-muted">Protected apps must be unlocked first.</p>{/if}
+				{#if blocked}<p class="text-center text-caption text-ink-muted">{app.flags.managed ? 'Company-managed: removal is not allowed.' : policy.pro ? 'Protected apps must be unlocked first.' : 'Protected: not removable in Basic mode.'}</p>{/if}
 				{#if machineWide && inventory.elevation === 'declined'}
 					<button class="btn-secondary" onclick={() => invoke('open_vendor_uninstaller', { id: app.id })}>Open vendor uninstaller</button>
 				{/if}

@@ -2,6 +2,7 @@
 	import Dialog from './Dialog.svelte';
 	import { prefs, type Density, type Theme } from '../prefs.svelte';
 	import { invoke } from '@tauri-apps/api/core';
+	import { policy } from '../policy.svelte';
 
 	let { onClose }: { onClose: () => void } = $props();
 	const themes: [Theme, string][] = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
@@ -35,9 +36,9 @@
 	<label class="flex min-h-11 items-center justify-between gap-4">
 		<span>
 			<span class="block font-medium">Show system components and updates</span>
-			<span class="text-caption text-ink-muted">Hotfixes, runtimes marked as system, hidden installer parts</span>
+			<span class="text-caption text-ink-muted">{policy.pro ? 'Hotfixes, runtimes marked as system, hidden installer parts' : 'Pro mode only. Basic always hides them.'}</span>
 		</span>
-		<input type="checkbox" class="size-5 accent-primary" checked={prefs.showSystem} onchange={(e) => prefs.setShowSystem(e.currentTarget.checked)} />
+		<input type="checkbox" class="size-5 accent-primary" checked={policy.pro && prefs.showSystem} disabled={!policy.pro} onchange={(e) => prefs.setShowSystem(e.currentTarget.checked)} />
 	</label>
 	<label class="flex min-h-11 items-center justify-between gap-4">
 		<span>

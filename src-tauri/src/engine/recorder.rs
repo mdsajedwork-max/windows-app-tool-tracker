@@ -365,7 +365,13 @@ fn cmdline(pid: u32) -> Option<String> {
         // u64s keep the UNICODE_STRING header aligned; 64 KiB holds the longest command line.
         let mut buf = vec![0u64; 8192];
         let mut len = 0u32;
-        let st = NtQueryInformationProcess(h, PROCESS_COMMAND_LINE_INFORMATION, buf.as_mut_ptr().cast(), (buf.len() * 8) as u32, &mut len);
+        let st = NtQueryInformationProcess(
+            h,
+            PROCESS_COMMAND_LINE_INFORMATION,
+            buf.as_mut_ptr().cast(),
+            (buf.len() * 8) as u32,
+            &mut len,
+        );
         let _ = CloseHandle(h);
         if st.is_err() {
             return None;
@@ -374,7 +380,10 @@ fn cmdline(pid: u32) -> Option<String> {
         if us.Buffer.is_null() {
             return None;
         }
-        Some(String::from_utf16_lossy(std::slice::from_raw_parts(us.Buffer.0, us.Length as usize / 2)))
+        Some(String::from_utf16_lossy(std::slice::from_raw_parts(
+            us.Buffer.0,
+            us.Length as usize / 2,
+        )))
     }
 }
 
@@ -438,7 +447,11 @@ pub fn start(engine: Arc<Engine>) {
                 tick = tick.wrapping_add(1);
                 // EnumProcesses costs ~0.05 ms, the ToolHelp snapshot ~9 ms: snapshot only when a pid is new.
                 let ids = pids();
-                let snap = if first || ids.iter().any(|p| !procs.contains_key(p)) { snapshot() } else { vec![] };
+                let snap = if first || ids.iter().any(|p| !procs.contains_key(p)) {
+                    snapshot()
+                } else {
+                    vec![]
+                };
                 if !ids.is_empty() {
                     let alive: HashSet<u32> = ids.into_iter().collect();
                     procs.retain(|pid, _| alive.contains(pid));
@@ -457,7 +470,8 @@ pub fn start(engine: Arc<Engine>) {
                         // node.exe running an npm package's script counts as that package.
                         let mut host = None;
                         if name == "node.exe" {
-                            if let Some(pkg) = cmdline(pid).and_then(|c| script_pkg(&engine, m, &c)) {
+                            if let Some(pkg) = cmdline(pid).and_then(|c| script_pkg(&engine, m, &c))
+                            {
                                 host = app.replace(pkg);
                             }
                         }
@@ -526,7 +540,10 @@ pub fn start(engine: Arc<Engine>) {
                         );
                         // Apps left open for days still count as used; refreshed every 5 minutes.
                         if marked.is_none_or(|t: Instant| t.elapsed() > Duration::from_secs(300)) {
-                            for id in running.iter().chain(procs.values().filter_map(|p| p.host.as_ref())) {
+                            for id in running
+                                .iter()
+                                .chain(procs.values().filter_map(|p| p.host.as_ref()))
+                            {
                                 super::usage::mark_seen(&engine, id, now);
                             }
                             marked = Some(Instant::now());
@@ -673,29 +690,53 @@ mod tests {
         for _ in 0..40 {
             n = snapshot().len();
         }
-        eprintln!("snapshot: {n} processes, {:.2} ms each", t.elapsed().as_secs_f64() * 1000.0 / 40.0);
+        eprintln!(
+            "snapshot: {n} processes, {:.2} ms each",
+            t.elapsed().as_secs_f64() * 1000.0 / 40.0
+        );
         let t = Instant::now();
         for _ in 0..40 {
             n = pids().len();
         }
-        eprintln!("pids: {n} processes, {:.3} ms each", t.elapsed().as_secs_f64() * 1000.0 / 40.0);
+        eprintln!(
+            "pids: {n} processes, {:.3} ms each",
+            t.elapsed().as_secs_f64() * 1000.0 / 40.0
+        );
     }
 
     #[test]
     fn npm_script_attribution() {
         use super::super::{App, Source};
         let e = crate::engine::tests::temp_engine();
-        let mut node = App::new(Source::Registry { hive: "HKLM64".into(), key: "node".into() }, "Node.js");
+        let mut node = App::new(
+            Source::Registry {
+                hive: "HKLM64".into(),
+                key: "node".into(),
+            },
+            "Node.js",
+        );
         node.install_dir = Some(r"C:\Program Files\nodejs".into());
-        let mut spec = App::new(Source::Pkg { mgr: "npm".into(), name: "@fission-ai/openspec".into(), tool: None }, "@fission-ai/openspec");
-        spec.install_dir = Some(r"C:\Users\u\AppData\Roaming\npm\node_modules\@fission-ai\openspec".into());
+        let mut spec = App::new(
+            Source::Pkg {
+                mgr: "npm".into(),
+                name: "@fission-ai/openspec".into(),
+                tool: None,
+            },
+            "@fission-ai/openspec",
+        );
+        spec.install_dir =
+            Some(r"C:\Users\u\AppData\Roaming\npm\node_modules\@fission-ai\openspec".into());
         e.upsert(node);
         e.upsert(spec.clone());
         let m = Matcher::new(&e);
         // What openspec.ps1 runs: a forward-slash path joined onto the npm folder.
         let cmd = r#""C:\Program Files\nodejs\node.exe"  "C:\Users\u\AppData\Roaming\npm/node_modules/@fission-ai/openspec/bin/openspec.js" list --json"#;
         assert_eq!(script_pkg(&e, &m, cmd), Some(spec.id));
-        assert_eq!(script_pkg(&e, &m, r#"node.exe C:\work\app\server.js"#), None, "a script outside any package");
+        assert_eq!(
+            script_pkg(&e, &m, r#"node.exe C:\work\app\server.js"#),
+            None,
+            "a script outside any package"
+        );
         assert_eq!(script_pkg(&e, &m, r#"node.exe -e "require('x')""#), None);
         assert_eq!(args(r#"a "b c" d"#), ["a", "b c", "d"]);
     }

@@ -3,9 +3,19 @@
 	import {
 		PackageIcon, Clock01Icon, HardDriveIcon, Rocket01Icon, SourceCodeIcon, Bookmark01Icon, StarIcon, Delete02Icon,
 		ComputerIcon, AppStoreIcon, Layers01Icon, CommandLineIcon, ComputerTerminal01Icon, Folder01Icon, CloudIcon,
-		PlusSignIcon, Cancel01Icon, Settings02Icon, FilterIcon
+		PlusSignIcon, Cancel01Icon, Settings02Icon, FilterIcon, Download04Icon, Building03Icon
 	} from '@hugeicons/core-free-icons';
-	import { vs } from '../view.svelte';
+	import { vs, hiddenInBasic } from '../view.svelte';
+	import { installers } from '../installers.svelte';
+	import { policy } from '../policy.svelte';
+	import { inventory } from '../inventory.svelte';
+	import Dialog from './Dialog.svelte';
+
+	let askPro = $state(false);
+	const hidden = $derived.by(() => {
+		inventory.version;
+		return hiddenInBasic();
+	});
 	import { prefs } from '../prefs.svelte';
 	import { bytes, GROUP_LABEL } from '../format';
 	import type { SourceGroup, View } from '../types';
@@ -53,6 +63,11 @@
 			<span class="num text-caption text-ink-muted">{vs.counts.views[v] ?? 0}</span>
 		</button>
 	{/each}
+	<button class="item" class:active={vs.view === 'installers'} onclick={() => vs.go('installers', null)}>
+		<HugeiconsIcon icon={Download04Icon} size={18} />
+		<span class="flex-1 truncate">Installers</span>
+		<span class="num text-caption text-ink-muted">{installers.loaded ? installers.shown.length : ''}</span>
+	</button>
 	{#each tags as [v, label, icon]}
 		{#if (vs.counts.views[v] ?? 0) > 0 || vs.view === v}
 			<button class="item" class:active={vs.view === v && !vs.source} onclick={() => vs.go(v, null)}>
@@ -121,13 +136,50 @@
 	{/each}
 
 	<div class="flex-1"></div>
-	<button class="item" onclick={onSettings}>
+	<div class="divider"></div>
+	<h2 class="sec">Mode</h2>
+	<div class="mx-2 flex rounded-pill bg-surface-muted p-1" role="radiogroup" aria-label="Mode">
+		<button class="seg" class:on={!policy.pro} role="radio" aria-checked={!policy.pro} onclick={() => policy.setPro(false)}>Basic</button>
+		<button class="seg" class:on={policy.pro} role="radio" aria-checked={policy.pro} onclick={() => !policy.pro && (askPro = true)}>Pro</button>
+	</div>
+	<p class="mx-3 mt-2 text-caption text-ink-muted">
+		{#if policy.pro}Everything shown. Protected items can be unlocked.{:else}Only safe-to-remove items. {hidden} system and company item{hidden === 1 ? '' : 's'} hidden.{/if}
+	</p>
+	{#if policy.managedDevice}
+		<p class="mx-3 mt-1 flex items-center gap-2 text-caption text-ink-muted" title="Apps your organization requires stay locked in every mode">
+			<HugeiconsIcon icon={Building03Icon} size={14} /> Managed by {policy.org ?? 'your organization'}
+		</p>
+	{/if}
+	<button class="item mt-2" onclick={onSettings}>
 		<HugeiconsIcon icon={Settings02Icon} size={18} />
 		<span>Settings</span>
 	</button>
 </nav>
 
+{#if askPro}
+	<Dialog title="Switch to Pro mode?" onClose={() => (askPro = false)}>
+		<p>Pro shows everything: system components, runtimes, drivers and installer caches. You can unlock and remove them, which can break Windows or other apps.</p>
+		<p class="text-ink-muted">Apps your organization requires stay locked in Pro too.</p>
+		<div class="flex justify-end gap-2">
+			<button class="btn-secondary" onclick={() => (askPro = false)}>Stay in Basic</button>
+			<button class="btn-primary" onclick={() => { policy.setPro(true); askPro = false; }}>Switch to Pro</button>
+		</div>
+	</Dialog>
+{/if}
+
 <style>
+	.seg {
+		flex: 1;
+		min-height: 36px;
+		border-radius: var(--radius-pill);
+		font-weight: 500;
+		color: var(--color-ink-muted);
+	}
+	.seg.on {
+		background: var(--color-surface);
+		color: var(--color-primary);
+		box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+	}
 	.sec {
 		padding: 14px 12px 6px;
 		font-size: var(--text-caption);

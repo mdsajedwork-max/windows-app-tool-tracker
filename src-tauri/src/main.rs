@@ -87,11 +87,42 @@ fn set_tag(s: State<AppState>, ids: Vec<String>, tag: Option<String>) {
     s.engine.persist();
 }
 
+/// Unlocking is a Pro action and never applies to company-managed apps; locking is always allowed.
 #[tauri::command]
-fn set_unlocked(s: State<AppState>, id: String, on: bool) {
+fn set_unlocked(s: State<AppState>, id: String, on: bool) -> Result<(), String> {
+    if on {
+        let a = s.engine.get(&id).ok_or("not found")?;
+        if a.flags.managed {
+            return Err(s.engine.company.lock().unwrap().reason());
+        }
+        if !s.engine.pro() {
+            return Err("Unlocking is only available in Pro mode.".into());
+        }
+    }
     s.engine.cache.set_unlocked(&id, on);
     s.engine.update(&id, |a| a.unlocked = on);
     s.engine.persist();
+    Ok(())
+}
+
+#[derive(serde::Serialize)]
+struct Policy {
+    pro: bool,
+    #[serde(flatten)]
+    company: engine::company::Company,
+}
+
+#[tauri::command]
+fn get_policy(s: State<AppState>) -> Policy {
+    Policy {
+        pro: s.engine.pro(),
+        company: s.engine.company.lock().unwrap().clone(),
+    }
+}
+
+#[tauri::command]
+fn set_pro(s: State<AppState>, on: bool) {
+    s.engine.cache.set_meta("pro_mode", on.then_some(1));
 }
 
 #[tauri::command]
@@ -143,6 +174,32 @@ async fn get_usage(s: State<'_, AppState>, id: String) -> Result<engine::recorde
     tauri::async_runtime::spawn_blocking(move || engine::recorder::report(&e, &id))
         .await
         .map_err(|_| ())
+}
+
+/// Installer files on all fixed drives, tagged against the inventory; `refresh` walks the drives first.
+#[tauri::command]
+async fn installers(
+    s: State<'_, AppState>,
+    refresh: bool,
+) -> Result<Vec<engine::installers::Installer>, ()> {
+    let e = s.engine.clone();
+    tauri::async_runtime::spawn_blocking(move || engine::installers::list(&e, refresh))
+        .await
+        .map_err(|_| ())
+}
+
+/// Moves listed installer files to the Recycle Bin; returns the paths that failed.
+#[tauri::command]
+async fn recycle_installers(s: State<'_, AppState>, paths: Vec<String>) -> Result<Vec<String>, ()> {
+    let e = s.engine.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        paths
+            .into_iter()
+            .filter(|p| engine::installers::recycle(&e, p).is_err())
+            .collect()
+    })
+    .await
+    .map_err(|_| ())
 }
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -299,7 +356,11 @@ fn main() {
             quit,
             get_usage,
             get_autostart,
-            set_autostart
+            set_autostart,
+            installers,
+            recycle_installers,
+            get_policy,
+            set_pro
         ])
         .build(tauri::generate_context!())
         .expect("error while building app")

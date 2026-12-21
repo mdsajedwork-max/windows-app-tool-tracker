@@ -8,10 +8,10 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Component, Path};
 use std::time::Instant;
 
-fn u16_at(b: &[u8], o: usize) -> Option<u16> {
+pub(super) fn u16_at(b: &[u8], o: usize) -> Option<u16> {
     Some(u16::from_le_bytes(b.get(o..o + 2)?.try_into().ok()?))
 }
-fn u32_at(b: &[u8], o: usize) -> Option<u32> {
+pub(super) fn u32_at(b: &[u8], o: usize) -> Option<u32> {
     Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?))
 }
 
@@ -242,8 +242,16 @@ mod tests {
         assert_eq!(arch(m), Some("x64"));
         assert!(dlls.iter().any(|d| d == "kernel32.dll"), "{dlls:?}");
         // DLLs dumpbin /imports lists for it; Rust binaries use the UCRT but not vcruntime140.
-        for want in ["ntdll.dll", "userenv.dll", "psapi.dll", "api-ms-win-crt-runtime-l1-1-0.dll"] {
-            assert!(dlls.iter().any(|d| d == want), "{want} missing from {dlls:?}");
+        for want in [
+            "ntdll.dll",
+            "userenv.dll",
+            "psapi.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+        ] {
+            assert!(
+                dlls.iter().any(|d| d == want),
+                "{want} missing from {dlls:?}"
+            );
         }
         assert_eq!(vc(&exe), None);
     }

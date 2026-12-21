@@ -1,6 +1,7 @@
 import { SvelteSet } from 'svelte/reactivity';
 import { inventory } from './inventory.svelte';
 import { prefs } from './prefs.svelte';
+import { policy } from './policy.svelte';
 import { group, sizeOf, LARGE_BYTES, RECENT_DAYS, UNUSED_DAYS, sourceLabel } from './format';
 import type { App, SortKey, SourceGroup, View } from './types';
 
@@ -36,7 +37,15 @@ export function inView(a: App, view: View): boolean {
 
 function visibleTop(a: App): boolean {
 	if (a.parent && inventory.map.has(a.parent)) return false; // shown under its parent
+	if (!policy.pro) return !policy.unsafe(a); // Basic: only what is safe to remove
 	return prefs.showSystem || !(a.flags.system || a.flags.update);
+}
+
+/** Top-level entries Basic mode hides (for the sidebar note). */
+export function hiddenInBasic(): number {
+	let n = 0;
+	for (const a of inventory.map.values()) if (!(a.parent && inventory.map.has(a.parent)) && policy.unsafe(a)) n++;
+	return n;
 }
 
 function cmp(key: SortKey, a: App, b: App): number {
@@ -144,7 +153,10 @@ class ViewState {
 		top.sort(sorter);
 		const out: Row[] = [];
 		for (const a of top) {
-			const kids = inventory.children.get(a.id) ?? [];
+			const kids = (inventory.children.get(a.id) ?? []).filter((id) => {
+				const c = inventory.map.get(id);
+				return policy.pro || (c && !policy.unsafe(c));
+			});
 			out.push({ app: a, depth: 0, hasChildren: kids.length > 0 });
 			if (kids.length && this.expanded.has(a.id)) {
 				for (const id of kids) {

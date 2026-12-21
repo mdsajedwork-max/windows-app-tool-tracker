@@ -2,8 +2,10 @@
 
 pub mod appx;
 pub mod cache;
+pub mod company;
 pub mod deep;
 pub mod icons;
+pub mod installers;
 pub mod links;
 pub mod needs;
 pub mod pkgs;
@@ -120,6 +122,9 @@ pub struct Flags {
     pub protected: bool,
     /// Removing it destroys user data (WSL distro).
     pub destructive: bool,
+    /// Deployed or enforced by the user's organization: never removable.
+    #[serde(default)]
+    pub managed: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -281,6 +286,8 @@ pub struct Engine {
     pub scanning: AtomicBool,
     /// Recorded launches and Windows launch counts, per app.
     pub usage: recorder::UsageStore,
+    /// What the user's organization enforces on this PC.
+    pub company: Mutex<company::Company>,
 }
 
 pub trait Scanner: Send + Sync {
@@ -426,7 +433,13 @@ impl Engine {
             leftover_folders: Default::default(),
             scanning: AtomicBool::new(false),
             usage,
+            company: Mutex::new(company::read()),
         })
+    }
+
+    /// Pro mode: protected items can be unlocked and installer caches recycled. Basic by default.
+    pub fn pro(&self) -> bool {
+        self.cache.meta("pro_mode").is_some()
     }
 
     pub fn send(&self, ev: Ev) {
@@ -478,6 +491,7 @@ impl Engine {
         app.tag = tag;
         app.unlocked = unlocked;
         app.flags.protected |= crate::cleanup::is_protected(&app);
+        app.flags.managed = self.company.lock().unwrap().is_managed(&app);
         if apps.get(&app.id) == Some(&app) {
             return;
         }
@@ -542,6 +556,7 @@ impl Engine {
 
     pub fn run_tiers(&self, list: Vec<Box<dyn Scanner>>, cancel: Arc<AtomicBool>) {
         self.scanning.store(true, Ordering::Relaxed);
+        *self.company.lock().unwrap() = company::read();
         for tier in 1..=3u8 {
             let mine: Vec<&Box<dyn Scanner>> = list.iter().filter(|s| s.tier() == tier).collect();
             if mine.is_empty() {

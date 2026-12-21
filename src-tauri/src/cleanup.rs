@@ -46,6 +46,18 @@ pub fn is_protected(app: &App) -> bool {
     app.flags.system || PROTECTED.iter().any(|p| n.contains(p))
 }
 
+/// Why this app may not be removed now, or None. Company-managed: never, in any mode.
+/// Protected: only in Pro mode and after the user unlocked it.
+pub fn block(engine: &Engine, a: &App) -> Option<String> {
+    if a.flags.managed {
+        return Some(engine.company.lock().unwrap().reason());
+    }
+    if a.flags.protected && !(a.unlocked && engine.pro()) {
+        return Some("Protected: runtime, driver or system component.".into());
+    }
+    None
+}
+
 #[derive(Serialize)]
 pub struct PlanItem {
     id: String,
@@ -116,9 +128,9 @@ pub fn plan(engine: &Engine, ids: &[String]) -> Plan {
             size: size_of(&a),
             warning,
         };
-        if a.flags.protected && !a.unlocked {
+        if let Some(why) = block(engine, &a) {
             blocked.push(PlanItem {
-                warning: Some("Protected: runtime, driver or system component.".into()),
+                warning: Some(why),
                 ..item
             });
         } else {
@@ -128,7 +140,7 @@ pub fn plan(engine: &Engine, ids: &[String]) -> Plan {
     let machine = ids
         .iter()
         .filter_map(|id| engine.get(id))
-        .filter(|a| machine_wide(a) && !(a.flags.protected && !a.unlocked))
+        .filter(|a| machine_wide(a) && block(engine, a).is_none())
         .count();
     Plan {
         total: items.iter().map(|i| i.size).sum(),
@@ -160,8 +172,8 @@ impl Queue {
             let mut q = self.items.lock().unwrap();
             for id in ids {
                 if let Some(a) = engine.get(&id) {
-                    if a.flags.protected && !a.unlocked {
-                        queue_ev(&engine, &a, "skipped", Some("protected".into()));
+                    if let Some(why) = block(&engine, &a) {
+                        queue_ev(&engine, &a, "skipped", Some(why));
                         continue;
                     }
                     queue_ev(&engine, &a, "waiting", None);
@@ -619,8 +631,37 @@ mod tests {
         e.upsert(c.clone());
         assert_eq!(
             plan(&e, &[c.id.clone()]).items.len(),
-            1,
-            "unlock makes it removable"
+            0,
+            "Basic ignores an unlock"
         );
+        e.cache.set_meta("pro_mode", Some(1));
+        assert_eq!(
+            plan(&e, &[c.id.clone()]).items.len(),
+            1,
+            "Pro + unlock makes it removable"
+        );
+        // Company-deployed: blocked in Pro too, even if unlocked.
+        e.company
+            .lock()
+            .unwrap()
+            .codes
+            .insert(crate::engine::company::code("{D}"));
+        let d = App::new(
+            Source::Registry {
+                hive: "HKLM64".into(),
+                key: "{D}".into(),
+            },
+            "Company VPN",
+        );
+        e.upsert(d.clone());
+        e.cache.set_unlocked(&d.id, true);
+        e.upsert(d.clone());
+        let p = plan(&e, &[d.id.clone()]);
+        assert_eq!((p.items.len(), p.blocked.len()), (0, 1));
+        assert!(p.blocked[0]
+            .warning
+            .as_deref()
+            .unwrap()
+            .contains("company-managed"));
     }
 }

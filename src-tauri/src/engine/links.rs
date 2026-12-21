@@ -422,12 +422,38 @@ mod tests {
                 .or_default() += 1;
         }
         eprintln!("apps that have users: {targets:?}");
-        for name in ["Git", "Microsoft Edge WebView2 Runtime", "@fission-ai/openspec"] {
-            let Some(id) = e.apps.lock().unwrap().values().find(|a| a.name == name).map(|a| a.id.clone()) else { continue };
+        for name in [
+            "Git",
+            "Microsoft Edge WebView2 Runtime",
+            "@fission-ai/openspec",
+        ] {
+            let Some(id) = e
+                .apps
+                .lock()
+                .unwrap()
+                .values()
+                .find(|a| a.name == name)
+                .map(|a| a.id.clone())
+            else {
+                continue;
+            };
             let (by, uses) = for_app(&e, &id);
             let log = e.usage.get(&id);
-            eprintln!("USED BY {name}: {:?}", by.iter().map(|l| format!("{} ({})", l.name, l.why)).collect::<Vec<_>>());
-            eprintln!("USES {name}: {:?} | launches: {:?} | started by: {:?}", uses.iter().map(|l| l.name.clone()).collect::<Vec<_>>(), log.days.values().map(|d| (d.d, d.i)).collect::<Vec<_>>(), log.by.values().map(|l| (l.name.clone(), l.n)).collect::<Vec<_>>());
+            eprintln!(
+                "USED BY {name}: {:?}",
+                by.iter()
+                    .map(|l| format!("{} ({})", l.name, l.why))
+                    .collect::<Vec<_>>()
+            );
+            eprintln!(
+                "USES {name}: {:?} | launches: {:?} | started by: {:?}",
+                uses.iter().map(|l| l.name.clone()).collect::<Vec<_>>(),
+                log.days.values().map(|d| (d.d, d.i)).collect::<Vec<_>>(),
+                log.by
+                    .values()
+                    .map(|l| (l.name.clone(), l.n))
+                    .collect::<Vec<_>>()
+            );
         }
         eprintln!(
             "recorded launchers: {:?}",

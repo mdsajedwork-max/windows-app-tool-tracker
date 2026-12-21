@@ -55,7 +55,7 @@ export interface App {
 	installed: number | null;
 	last_used: { at: number | null; confidence: Confidence; signals: { kind: string; at: number }[] };
 	uninstall: 'Silent' | 'Interactive' | 'PkgMgr' | 'Recycle' | 'None';
-	flags: { system: boolean; update: boolean; protected: boolean; destructive: boolean };
+	flags: { system: boolean; update: boolean; protected: boolean; destructive: boolean; managed: boolean };
 	tag: string | null;
 	unlocked: boolean;
 }
@@ -84,7 +84,28 @@ export interface Plan {
 	restore_point: boolean;
 }
 
-export type View = 'all' | 'unused' | 'large' | 'recent' | 'dev' | 'keep' | 'review' | 'remove';
+export type InstallStatus = 'installed' | 'other' | 'none';
+
+export interface Installer {
+	path: string;
+	kind: 'msi' | 'msix' | 'exe';
+	size: number;
+	modified: number;
+	name: string;
+	version: string | null;
+	publisher: string | null;
+	product_code: string | null;
+	status: InstallStatus;
+	app_id: string | null;
+	app_name: string | null;
+	app_version: string | null;
+	advice: Advice;
+	reason: string;
+}
+
+export type Advice = 'keep' | 'delete' | 'review' | 'system' | 'company';
+
+export type View = 'all' | 'unused' | 'large' | 'recent' | 'dev' | 'keep' | 'review' | 'remove' | 'installers';
 export type SourceGroup = 'desktop' | 'store' | 'pkgmgr' | 'dev' | 'vscode' | 'wsl' | 'portable';
 export type SortKey = 'name' | 'publisher' | 'version' | 'size' | 'last_used' | 'installed' | 'source';
 export type ViewMode = 'details' | 'compact' | 'grid';

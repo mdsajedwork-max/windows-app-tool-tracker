@@ -94,6 +94,7 @@ fn read(p: &Package) -> windows::core::Result<Option<App>> {
         update: false,
         protected: framework || system,
         destructive: false,
+        managed: false,
     };
     app.uninstall = UninstallKind::Silent;
     let _ = family;

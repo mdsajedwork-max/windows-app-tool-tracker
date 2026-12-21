@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { ArrowDown01Icon, ArrowUp01Icon, ArrowRight01Icon, LockIcon, PackageIcon } from '@hugeicons/core-free-icons';
+	import { ArrowDown01Icon, ArrowUp01Icon, ArrowRight01Icon, LockIcon, PackageIcon, Building03Icon } from '@hugeicons/core-free-icons';
+	import { policy } from '../policy.svelte';
 	import AppIcon from './AppIcon.svelte';
 	import { vs, type Row } from '../view.svelte';
 	import { prefs } from '../prefs.svelte';
@@ -222,7 +223,8 @@
 								{/if}
 								<AppIcon app={a} size={iconSize} />
 								<span class="truncate font-medium">{a.name}</span>
-								{#if a.flags.protected && !a.unlocked}<span class="shrink-0 text-protected" title="Protected"><HugeiconsIcon icon={LockIcon} size={13} /></span>{/if}
+								{#if a.flags.managed}<span class="flex shrink-0 items-center gap-1 text-caption font-semibold text-protected" title={policy.block(a) ?? ''}><HugeiconsIcon icon={Building03Icon} size={13} />Company</span>
+								{:else if a.flags.protected && !a.unlocked}<span class="shrink-0 text-protected" title="Protected"><HugeiconsIcon icon={LockIcon} size={13} /></span>{/if}
 								{#if a.tag}<span class="shrink-0 text-caption font-semibold capitalize {tagClass[a.tag] ?? ''}">{a.tag}</span>{/if}
 							</span>
 							{#if show('publisher')}<span class="flex-2 truncate text-ink-muted @max-xl:hidden">{a.publisher ?? ''}</span>{/if}

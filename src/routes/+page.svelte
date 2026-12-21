@@ -12,7 +12,10 @@
 	import ConfirmUninstall from '../lib/components/ConfirmUninstall.svelte';
 	import SettingsDialog from '../lib/components/SettingsDialog.svelte';
 	import HistoryDialog from '../lib/components/HistoryDialog.svelte';
+	import InstallerList from '../lib/components/InstallerList.svelte';
 	import { inventory } from '../lib/inventory.svelte';
+	import { installers } from '../lib/installers.svelte';
+	import { policy } from '../lib/policy.svelte';
 	import { prefs } from '../lib/prefs.svelte';
 	import { vs } from '../lib/view.svelte';
 
@@ -24,6 +27,8 @@
 
 	$effect(() => {
 		inventory.start();
+		installers.load(); // stored list, for the sidebar count
+		policy.load();
 		getCurrentWindow().setTheme(prefs.theme === 'system' ? null : prefs.theme).catch(() => {});
 		// Rescan tier 1 whenever the window comes back (tray, restore).
 		const onVis = () => document.visibilityState === 'visible' && invoke('window_shown');
@@ -59,13 +64,17 @@
 	<div class="flex min-h-0 flex-1">
 		<Sidebar onSettings={() => (settings = true)} />
 		<main class="relative mb-2 mr-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-tile bg-pane shadow-sm">
-			<Toolbar onUninstall={() => uninstall()} onTag={tag} />
-			<div class="flex min-h-0 flex-1">
-				<AppList onDelete={() => uninstall()} />
-				{#if prefs.preview}<PreviewPane onUninstall={(ids) => uninstall(ids)} />{/if}
-			</div>
-			<StatusBar />
-			<SelectionBar onUninstall={() => uninstall()} onTag={tag} />
+			{#if vs.view === 'installers'}
+				<InstallerList />
+			{:else}
+				<Toolbar onUninstall={() => uninstall()} onTag={tag} />
+				<div class="flex min-h-0 flex-1">
+					<AppList onDelete={() => uninstall()} />
+					{#if prefs.preview}<PreviewPane onUninstall={(ids) => uninstall(ids)} />{/if}
+				</div>
+				<StatusBar />
+				<SelectionBar onUninstall={() => uninstall()} onTag={tag} />
+			{/if}
 		</main>
 	</div>
 	{#if activity}<ActivityFlyout onClose={() => (activity = false)} onHistory={() => { history = true; activity = false; }} />{/if}
