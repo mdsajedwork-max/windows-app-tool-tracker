@@ -101,12 +101,26 @@ pub fn is_safe_leftover(path: &str, profile: &str) -> bool {
 
 /// Moves a file or folder to the Recycle Bin. Callers check the path first.
 pub fn recycle(path: &str) -> Result<(), String> {
+    recycle_all(&[path])
+}
+
+/// Moves several files or folders to the Recycle Bin in one shell operation (much faster than
+/// one call each). On error some may have moved: callers check which paths still exist.
+pub fn recycle_all<S: AsRef<str>>(paths: &[S]) -> Result<(), String> {
     use windows::core::PCWSTR;
     use windows::Win32::UI::Shell::{
         SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FO_DELETE,
         SHFILEOPSTRUCTW,
     };
-    let from: Vec<u16> = path.encode_utf16().chain([0, 0]).collect();
+    if paths.is_empty() {
+        return Ok(());
+    }
+    let mut from: Vec<u16> = Vec::new();
+    for p in paths {
+        from.extend(p.as_ref().encode_utf16());
+        from.push(0);
+    }
+    from.push(0);
     let mut op = SHFILEOPSTRUCTW {
         wFunc: FO_DELETE,
         pFrom: PCWSTR(from.as_ptr()),

@@ -1,6 +1,7 @@
 //! Inventory engine: data model, scanners, merge, streaming to the UI.
 
 pub mod appx;
+pub mod backup;
 pub mod cache;
 pub mod company;
 pub mod deep;
@@ -235,6 +236,12 @@ pub enum Ev {
     Leftovers {
         app: App,
         folders: Vec<(String, u64)>,
+    },
+    /// Restore progress for one imported entry; idx usize::MAX + "finished" ends the run.
+    Restore {
+        idx: usize,
+        state: String,
+        msg: Option<String>,
     },
 }
 

@@ -5,6 +5,7 @@ use super::company::Company;
 use super::{norm, App, Engine};
 use crate::cleanup;
 use crate::helper_ipc::Elevation;
+use rayon::prelude::*;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -158,35 +159,41 @@ pub fn stats(p: &Path) -> Stats {
         return s;
     };
     if m.is_file() {
-        s.size = m.len();
-        s.files = 1;
-        s.newest = secs(m.modified());
-        return s;
-    }
-    for e in jwalk::WalkDir::new(p)
-        .skip_hidden(false)
-        .into_iter()
-        .flatten()
-    {
-        let Ok(m) = e.metadata() else { continue };
-        if !m.is_file() {
-            continue;
-        }
-        s.size += m.len();
-        s.files += 1;
-        s.newest = s.newest.max(secs(m.modified()));
-        let ext = e
-            .path()
-            .extension()
-            .map(|x| x.to_string_lossy().to_lowercase())
-            .unwrap_or_default();
-        s.programs |= PROGRAMS.contains(&ext.as_str());
-        s.docs |= DOCS.contains(&ext.as_str());
+        add(&mut s, p, &m);
+    } else {
+        walk(p, &mut s);
     }
     if s.files == 0 {
         s.newest = secs(m.modified());
     }
     s
+}
+
+fn add(s: &mut Stats, p: &Path, m: &std::fs::Metadata) {
+    s.size += m.len();
+    s.files += 1;
+    s.newest = s.newest.max(secs(m.modified()));
+    let ext = p
+        .extension()
+        .map(|x| x.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    s.programs |= PROGRAMS.contains(&ext.as_str());
+    s.docs |= DOCS.contains(&ext.as_str());
+}
+
+/// Plain recursive read_dir: on Windows `DirEntry::metadata` comes from the directory listing
+/// itself, so there is no extra open per file (jwalk's metadata() opens every file again).
+fn walk(dir: &Path, s: &mut Stats) {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let Ok(m) = e.metadata() else { continue };
+        if m.is_symlink() {
+            continue; // junctions point elsewhere
+        } else if m.is_dir() {
+            walk(&e.path(), s);
+        } else {
+            add(s, &e.path(), &m);
+        }
+    }
 }
 
 /// Safe when nothing about a left-behind folder suggests it is still wanted; Review with the reasons otherwise.
@@ -241,7 +248,9 @@ pub fn left_behind(
     ));
     let owners = owners(apps);
     let home = format!("{}\\", profile.to_lowercase());
-    let mut out = Vec::new();
+    // Cheap name checks first, one thread; then measure the few candidates in parallel.
+    let mut seen = std::collections::HashSet::new();
+    let mut cand: Vec<(PathBuf, String)> = Vec::new();
     for root in roots {
         for e in std::fs::read_dir(root).into_iter().flatten().flatten() {
             let Ok(t) = e.file_type() else { continue };
@@ -261,20 +270,24 @@ pub fn left_behind(
                         || lower.starts_with(&format!("{d}\\"))
                 })
                 || owned(&name, &owners)
-                || out
-                    .iter()
-                    .any(|j: &Junk| j.path.eq_ignore_ascii_case(&path))
+                || !seen.insert(lower)
             {
                 continue;
             }
-            let machine = profile.is_empty() || !lower.starts_with(&home);
-            let s = stats(&e.path());
+            cand.push((e.path(), name));
+        }
+    }
+    cand.into_par_iter()
+        .map(|(p, name)| {
+            let path = p.to_string_lossy().to_string();
+            let machine = profile.is_empty() || !path.to_lowercase().starts_with(&home);
+            let s = stats(&p);
             let (safety, reason) = if company.is_agent(&name) {
                 ("company", company.reason())
             } else {
                 rate(machine, &s, now)
             };
-            out.push(Junk {
+            Junk {
                 path,
                 name,
                 group: "leftover".into(),
@@ -285,10 +298,9 @@ pub fn left_behind(
                 reason,
                 machine,
                 parts: vec![],
-            });
-        }
-    }
-    out
+            }
+        })
+        .collect()
 }
 
 /// One item for a folder whose entries are garbage once older than `min_days`.
@@ -308,15 +320,24 @@ pub fn group(
         reason: reason.into(),
         ..Default::default()
     };
-    for e in std::fs::read_dir(dir).ok()?.flatten() {
-        let s = stats(&e.path());
-        if now.saturating_sub(s.newest) < min_days * DAY {
-            continue;
-        }
+    let entries: Vec<PathBuf> = std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    let old: Vec<(PathBuf, Stats)> = entries
+        .into_par_iter()
+        .map(|p| {
+            let s = stats(&p);
+            (p, s)
+        })
+        .filter(|(_, s)| now.saturating_sub(s.newest) >= min_days * DAY)
+        .collect();
+    for (p, s) in old {
         j.size += s.size;
         j.files += s.files;
         j.modified = j.modified.max(s.newest);
-        j.parts.push(e.path().to_string_lossy().to_string());
+        j.parts.push(p.to_string_lossy().to_string());
     }
     (!j.parts.is_empty()).then_some(j)
 }
@@ -330,13 +351,6 @@ pub fn scan(engine: &Engine, profile: &str) -> Vec<Junk> {
     let now = now();
     let apps: Vec<App> = engine.apps.lock().unwrap().values().cloned().collect();
     let company = engine.company.lock().unwrap().clone();
-    let mut out = left_behind(
-        &common::leftover_roots(profile),
-        profile,
-        &apps,
-        &company,
-        now,
-    );
     let local = env("LOCALAPPDATA");
     let wer = local.join(r"Microsoft\Windows\WER");
     let groups = [
@@ -397,11 +411,24 @@ pub fn scan(engine: &Engine, profile: &str) -> Vec<Junk> {
             0,
         ),
     ];
-    out.extend(
-        groups
-            .iter()
-            .filter_map(|(d, n, g, r, days)| group(d, n, g, r, *days, now)),
+    let (mut out, found) = rayon::join(
+        || {
+            left_behind(
+                &common::leftover_roots(profile),
+                profile,
+                &apps,
+                &company,
+                now,
+            )
+        },
+        || {
+            groups
+                .par_iter()
+                .filter_map(|(d, n, g, r, days)| group(d, n, g, r, *days, now))
+                .collect::<Vec<_>>()
+        },
     );
+    out.extend(found);
     out.sort_by(|a, b| a.group.cmp(&b.group).then(b.size.cmp(&a.size)));
     engine.log(&format!(
         "junk: {} items in {} ms",
@@ -448,11 +475,14 @@ pub fn clean(engine: &Engine, elev: &Elevation, paths: Vec<String>) -> Vec<Clean
                     if j.parts.is_empty() {
                         cleanup::delete_leftover(engine, elev, &j.path).map(|_| String::new())
                     } else {
-                        let skipped = j
-                            .parts
-                            .iter()
-                            .filter(|p| common::recycle(p).is_err())
-                            .count();
+                        // One shell call for the whole group; if a locked file stops it,
+                        // the rest go one by one so only locked entries stay behind.
+                        if common::recycle_all(&j.parts).is_err() {
+                            for p in j.parts.iter().filter(|p| Path::new(p).exists()) {
+                                let _ = common::recycle(p);
+                            }
+                        }
+                        let skipped = j.parts.iter().filter(|p| Path::new(p).exists()).count();
                         Ok(match skipped {
                             0 => String::new(),
                             n => format!("{n} in use, skipped"),
@@ -593,7 +623,13 @@ mod tests {
         let dir = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap()).join("Toolshed");
         let e = Engine::new(dir);
         let profile = std::env::var("USERPROFILE").unwrap();
-        for j in scan(&e, &profile) {
+        let t = std::time::Instant::now();
+        let list = scan(&e, &profile);
+        println!("JUNK TIME {} ms", t.elapsed().as_millis());
+        let t = std::time::Instant::now();
+        scan(&e, &profile);
+        println!("JUNK TIME again {} ms", t.elapsed().as_millis());
+        for j in list {
             println!(
                 "JUNK {:7} {:8} {:>10} {:>6} | {} | {} | {}",
                 j.safety, j.group, j.size, j.files, j.name, j.reason, j.path

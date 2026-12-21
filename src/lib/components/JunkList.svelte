@@ -90,7 +90,7 @@
 			<span class:spin={junk.scanning}><HugeiconsIcon icon={Refresh01Icon} size={18} /></span>
 			{junk.scanning ? 'Scanning…' : 'Scan again'}
 		</button>
-		<button class="btn-primary" disabled={picked.length === 0 || cleaning} onclick={() => { dropped.clear(); confirming = true; }}>
+		<button class="btn-primary !min-h-10" disabled={picked.length === 0 || cleaning} onclick={() => { dropped.clear(); confirming = true; }}>
 			<HugeiconsIcon icon={Delete02Icon} size={18} /> {cleaning ? 'Cleaning…' : 'Clean selected'}
 		</button>
 	</div>

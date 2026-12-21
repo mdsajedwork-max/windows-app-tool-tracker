@@ -1,5 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import type { App, Ev } from './types';
+import { backup } from './backup.svelte';
 
 export interface TierState {
 	state: string;
@@ -88,6 +89,9 @@ class Inventory {
 				}
 				case 'Leftovers':
 					this.leftovers[ev.app.id] = { app: ev.app, folders: ev.folders };
+					break;
+				case 'Restore':
+					backup.onEvent(ev.idx, ev.state, ev.msg);
 					break;
 			}
 		}

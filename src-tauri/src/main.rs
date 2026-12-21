@@ -223,6 +223,39 @@ async fn junk_clean(
         .map_err(|_| ())
 }
 
+/// Writes the app list to Documents\Toolshed and shows it in Explorer; returns the path.
+#[tauri::command]
+async fn export_apps(s: State<'_, AppState>) -> Result<String, String> {
+    let e = s.engine.clone();
+    let path = tauri::async_runtime::spawn_blocking(move || engine::backup::export(&e))
+        .await
+        .map_err(|e| e.to_string())??;
+    reveal(path.clone());
+    Ok(path)
+}
+
+/// Reads an export file's text; nothing is installed until restore_start.
+#[tauri::command]
+async fn import_preview(
+    s: State<'_, AppState>,
+    text: String,
+) -> Result<Vec<engine::backup::Preview>, String> {
+    let e = s.engine.clone();
+    tauri::async_runtime::spawn_blocking(move || engine::backup::preview(&e, &text))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn restore_start(s: State<AppState>, idxs: Vec<usize>) -> Result<(), String> {
+    engine::backup::start(s.engine.clone(), idxs)
+}
+
+#[tauri::command]
+fn restore_cancel() {
+    engine::backup::cancel();
+}
+
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 
 fn autostart_registered() -> bool {
@@ -383,7 +416,11 @@ fn main() {
             get_policy,
             set_pro,
             junk_scan,
-            junk_clean
+            junk_clean,
+            export_apps,
+            import_preview,
+            restore_start,
+            restore_cancel
         ])
         .build(tauri::generate_context!())
         .expect("error while building app")

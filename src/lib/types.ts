@@ -68,7 +68,18 @@ export type Ev =
 	| { t: 'Deep'; done: number; total: number; phase: string }
 	| { t: 'Elevation'; state: string }
 	| { t: 'Queue'; id: string; name: string; state: string; msg: string | null }
-	| { t: 'Leftovers'; app: App; folders: [string, number][] };
+	| { t: 'Leftovers'; app: App; folders: [string, number][] }
+	| { t: 'Restore'; idx: number; state: string; msg: string | null };
+
+export interface RestoreRow {
+	idx: number;
+	name: string;
+	publisher: string | null;
+	version: string | null;
+	via: string;
+	detail: string;
+	status: 'installed' | 'ready' | 'setup' | 'manual';
+}
 
 export interface PlanItem {
 	id: string;
