@@ -1,0 +1,21 @@
+@import '../../design/tokens.css';
+@import '@fontsource-variable/urbanist';
+
+html,
+body {
+	height: 100%;
+	margin: 0;
+	background: transparent;
+	color: var(--color-ink);
+	font-family: var(--font-sans);
+	font-size: var(--text-body);
+	overflow: hidden;
+	user-select: none;
+	-webkit-font-smoothing: antialiased;
+}
+
+/* Thin scrollbars that fit the panes. */
+* {
+	scrollbar-width: thin;
+	scrollbar-color: var(--color-border) transparent;
+}

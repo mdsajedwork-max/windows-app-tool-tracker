@@ -1,0 +1,163 @@
+/* Trip Point tokens, forked for the Toolshed desktop app. Edit here only; see DESIGN.md. */
+@import 'tailwindcss';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+	--tp-primary: #2e9e5b;
+	--tp-primary-ink: #ffffff;
+	--tp-surface: #ffffff;
+	--tp-surface-muted: #f3f4f3;
+	--tp-surface-sunken: #e8eae8;
+	--tp-ink: #111111;
+	--tp-ink-muted: #8a8f8c;
+	--tp-alert: #f0522d;
+	--tp-star: #f5b800;
+	--tp-accent: #f97316;
+	--tp-border: #e6e8e7;
+	/* desktop additions */
+	--tp-warn: #c27803;
+	--tp-protected: #4f6bd8;
+	--tp-pane: rgb(255 255 255 / 0.78);
+	--tp-chrome: rgb(243 244 243 / 0.55);
+	--tp-glass-tint: rgb(255 255 255 / 0.35);
+	--tp-glass-rim: rgb(255 255 255 / 0.7);
+	--row-h: 40px;
+	color-scheme: light;
+}
+
+[data-theme='dark'] {
+	--tp-primary: #3dba6f;
+	--tp-primary-ink: #0f1412;
+	--tp-surface: #0f1412;
+	--tp-surface-muted: #1a211e;
+	--tp-surface-sunken: #070a09;
+	--tp-ink: #f2f4f3;
+	--tp-ink-muted: #8e9692;
+	--tp-alert: #ff6a47;
+	--tp-accent: #fb923c;
+	--tp-border: #26302b;
+	--tp-warn: #f0b429;
+	--tp-protected: #7d95f0;
+	--tp-pane: rgb(15 20 18 / 0.72);
+	--tp-chrome: rgb(7 10 9 / 0.35);
+	--tp-glass-tint: rgb(26 33 30 / 0.45);
+	--tp-glass-rim: rgb(255 255 255 / 0.22);
+	color-scheme: dark;
+}
+
+[data-density='compact'] {
+	--row-h: 32px;
+}
+
+@theme inline {
+	--font-sans: 'Urbanist Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+	--font-num: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+
+	--color-primary: var(--tp-primary);
+	--color-primary-ink: var(--tp-primary-ink);
+	--color-surface: var(--tp-surface);
+	--color-surface-muted: var(--tp-surface-muted);
+	--color-surface-sunken: var(--tp-surface-sunken);
+	--color-scrim: #000000;
+	--color-ink: var(--tp-ink);
+	--color-ink-muted: var(--tp-ink-muted);
+	--color-alert: var(--tp-alert);
+	--color-star: var(--tp-star);
+	--color-accent: var(--tp-accent);
+	--color-border: var(--tp-border);
+	--color-glass-ink: #ffffff;
+	--color-warn: var(--tp-warn);
+	--color-protected: var(--tp-protected);
+	--color-pane: var(--tp-pane);
+	--color-chrome: var(--tp-chrome);
+
+	--radius-tile: 16px;
+	--radius-card: 28px;
+	--radius-sheet: 32px;
+	--radius-pill: 9999px;
+
+	--text-display: 24px;
+	--text-display-lg: 32px;
+	--text-price: 22px;
+	--text-section: 16px;
+	--text-body: 14px;
+	--text-caption: 12px;
+
+	--spacing-row: var(--row-h);
+	--spacing-sidebar: 260px;
+	--spacing-preview: 300px;
+	--spacing-titlebar: 52px;
+	--spacing-icon-row: calc(var(--row-h) - 20px);
+	--spacing-flyout: 70vh;
+	--spacing-dialog: 80vh;
+	--max-width-page: 1440px;
+}
+
+/* Numbers in tables: tabular figures (Urbanist has none, so numbers use the system UI font). */
+@utility num {
+	font-family: var(--font-num);
+	font-variant-numeric: tabular-nums;
+}
+
+/* Liquid glass (Chromium/WebView2: refraction via the #liquid-glass SVG filter in app.html). */
+@utility glass {
+	background: var(--tp-glass-tint);
+	backdrop-filter: url(#liquid-glass) blur(6px) saturate(1.6);
+	box-shadow:
+		inset 0 1px 0 var(--tp-glass-rim),
+		inset 0 0 0 1px var(--tp-glass-rim),
+		0 8px 32px rgb(0 0 0 / 0.18);
+}
+
+@utility glass-solid {
+	background: var(--tp-pane);
+	backdrop-filter: blur(20px) saturate(1.4);
+	box-shadow: inset 0 -1px 0 var(--tp-border);
+}
+
+@utility skeleton {
+	background: linear-gradient(
+			90deg,
+			transparent 0%,
+			rgb(255 255 255 / 0.25) 50%,
+			transparent 100%
+		)
+		var(--tp-surface-muted);
+	background-size: 200% 100%;
+	animation: skeleton-sweep 1.6s linear infinite;
+}
+
+@keyframes skeleton-sweep {
+	from {
+		background-position: 150% 0;
+	}
+	to {
+		background-position: -50% 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.skeleton {
+		animation: skeleton-breathe 2.4s ease-in-out infinite;
+	}
+}
+
+@keyframes skeleton-breathe {
+	50% {
+		opacity: 0.55;
+	}
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	.glass,
+	.glass-solid {
+		background: var(--tp-surface);
+		backdrop-filter: none;
+	}
+}
+
+:focus-visible {
+	outline: 2px solid var(--tp-primary);
+	outline-offset: 2px;
+}

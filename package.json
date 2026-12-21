@@ -1,0 +1,33 @@
+{
+	"name": "toolshed",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"tauri": "tauri",
+		"helper": "cargo build -p toolshed-helper --manifest-path src-tauri/Cargo.toml && node scripts/copy-helper.mjs debug",
+		"helper:release": "cargo build -p toolshed-helper --release --manifest-path src-tauri/Cargo.toml && node scripts/copy-helper.mjs release"
+	},
+	"devDependencies": {
+		"@sveltejs/adapter-static": "^4.0.1",
+		"@sveltejs/kit": "^3.5.3",
+		"@sveltejs/ts-content-mapper": "^0.2.1",
+		"@sveltejs/vite-plugin-svelte": "^7.3.3",
+		"@tailwindcss/vite": "^4.3.5",
+		"@tauri-apps/cli": "^2.13.1",
+		"svelte": "^5.63.0",
+		"svelte-check": "^4.8.1",
+		"tailwindcss": "^4.3.5",
+		"typescript": "^7.1.2",
+		"vite": "^8.4.4"
+	},
+	"dependencies": {
+		"@fontsource-variable/urbanist": "^5.3.1",
+		"@hugeicons/core-free-icons": "^4.5.0",
+		"@hugeicons/svelte": "^1.1.6",
+		"@tauri-apps/api": "^2.13.0"
+	}
+}
